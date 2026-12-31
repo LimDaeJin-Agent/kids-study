@@ -1,0 +1,6 @@
+dist/
+node_modules/
+android/signing/
+*.jks
+keystore.properties
+local.properties

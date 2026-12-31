@@ -1,0 +1,36 @@
+apply plugin: "com.android.application"
+
+// 서명 키는 signing/ 에만 둔다. 이 키로 계속 서명해야 기존 앱 위에 새 버전을 덮어 설치할 수 있다.
+def ks = new Properties()
+rootProject.file("signing/keystore.properties").withInputStream { ks.load(it) }
+
+android {
+    namespace = "com.kidsstudy.app"
+    compileSdk = 36
+    defaultConfig { minSdk 26; targetSdk 36; versionCode 2; versionName "1.1" }  // 안드로이드 8 이상
+    signingConfigs {
+        release {
+            storeFile rootProject.file("signing/kidsstudy.jks")
+            storePassword ks["storePassword"]; keyAlias ks["keyAlias"]; keyPassword ks["keyPassword"]
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    // 1학년 앱과 3학년 앱은 서로 다른 앱이다 (함께 설치 가능)
+    flavorDimensions "grade"
+    productFlavors {
+        g1 { dimension "grade"; applicationId "com.kidsstudy.grade1"; buildConfigField "String", "GRADE", '"g1"' }
+        g3 { dimension "grade"; applicationId "com.kidsstudy.grade3"; buildConfigField "String", "GRADE", '"g3"' }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// www 폴더의 화면과 내용을 학년에 맞게 앱 안에 넣는다
+["g1", "g3"].each { g ->
+    def t = tasks.register("copyWww_$g", Sync) {
+        from(rootProject.file("../www")) { include "common/**", "$g/**" }
+        into layout.buildDirectory.dir("www/$g/www")
+    }
+    android.sourceSets[g].assets.srcDir layout.buildDirectory.dir("www/$g")
+    tasks.configureEach { if (it.name.toLowerCase().contains(g) && it != t.get() && !it.name.startsWith("copyWww")) it.dependsOn t }
+}
